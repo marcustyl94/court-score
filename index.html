@@ -30,6 +30,7 @@ button:disabled{opacity:.35;cursor:default}
 .seg{display:flex;background:var(--panel);border-radius:12px;padding:3px;gap:2px}
 .seg button{padding:9px 14px;border-radius:10px;font-weight:600;font-size:15px;color:var(--muted);min-height:40px}
 .seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line) inset}
+.seg.lock{pointer-events:none}.seg.lock button:disabled{opacity:.45}
 .status{--H:calc(clamp(22px,4.4vmin,36px) + 16px);flex:1;text-align:center;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;height:calc(var(--H) + 32px)}
 .status .sub:empty{display:none}
 .status .sub{width:100%}
@@ -656,7 +657,7 @@ function openFixedPlayers() {
   }, el => S.roster.names.filter((_, x) => x !== +el.dataset.fx));
   bindRename(document.querySelectorAll('[data-tm]'), (el, v) => { act(() => { S.names[+el.dataset.tm] = v; }); }, el => [S.names[1 - el.dataset.tm]]);
   $('pDone').onclick = closeSheet;
-  $('pNewTop').onclick = () => openPlayerSetup(true, { note: 'New group? Tap a name to type over it. Nothing changes until you tap Start.' });
+  $('pNewTop').onclick = () => openPlayerSetup(true, { note: 'Tap a name to change it. Nothing changes until Start.' });
 }
 function openPlayers() {
   const r = S.rot;
@@ -725,7 +726,7 @@ function openPlayers() {
   });
   $('pDone').onclick = closeSheet;
   if ($('pNew')) $('pNew').onclick = () => openPlayerSetup(true);
-  if ($('pNewTop')) $('pNewTop').onclick = () => openPlayerSetup(true, { note: 'New group? Tap a name to type over it. Nothing changes until you tap Start.' });
+  if ($('pNewTop')) $('pNewTop').onclick = () => openPlayerSetup(true, { note: 'Tap a name to change it. Nothing changes until Start.' });
 
 }
 let draftRot = false, draftSide = null, sheetLock = false;
@@ -757,8 +758,8 @@ function openPlayerSetup(fresh, opts) {
     <p class="err" id="pErr"></p>
     ${n < 6 ? '<button class="opt ghost" id="pAdd">Add player</button>' : ''}
     <button class="opt ghost" id="pReset"${draftP.some((v, i) => v !== pName(i)) ? '' : ' hidden'}>Reset names</button>
-    <div class="row"><label>Rotation</label>${mustRot ? '<p class="sub2" style="margin:0">On, because ' + (n - min) + (n - min === 1 ? ' player sits' : ' players sit') + ' out each match. Everyone plays about the same number of matches. For fixed teams, remove players (&times;) until ' + min + ' are left.</p>' : segHtml('pRot', [['off', 'Off'], ['on', 'On']], rot ? 'on' : 'off') + '<p class="sub2" style="margin:6px 0 0">' + (rot ? (single ? 'Opponents' : 'Partners') + ' change after every match.' : 'Fixed ' + (single ? 'players' : 'teams') + '. Pick who starts on the left and right court.') + '</p>'}</div>
-    <div class="foot"><button class="opt primary" id="pStart">Start${S.roster || S.rot ? ' new session' : ''}<small>Starts a fresh match${rot ? ' and resets match counts.' : '.'}</small></button>
+    <div class="row"><label>Rotation</label>${mustRot ? '<div class="seg lock" aria-disabled="true"><button disabled tabindex="-1">Off</button><button class="on" tabindex="-1">On</button></div><p class="sub2" style="margin:6px 0 0">' + (n - min) + (n - min === 1 ? ' player sits' : ' players sit') + ' out each match. Remove players (&times;) for fixed ' + (single ? 'players' : 'teams') + '.</p>' : segHtml('pRot', [['off', 'Off'], ['on', 'On']], rot ? 'on' : 'off') + '<p class="sub2" style="margin:6px 0 0">' + (rot ? (single ? 'Opponents' : 'Partners') + ' change every match.' : 'Fixed ' + (single ? 'players' : 'teams') + '. Pick left or right.') + '</p>'}</div>
+    <div class="foot"><button class="opt primary" id="pStart">Start${S.roster || S.rot ? ' new session' : ''}${rot ? '<small>Resets match counts.</small>' : ''}</button>
     ${opts.cont ? '<button class="opt ghost" id="pCont">Continue last session<small>' + esc(sessionSummary()) + '</small></button>' : ''}
     ${opts.lock ? '' : '<button class="opt ghost" id="pBack">Cancel</button>'}</div>`);
   document.querySelectorAll('.pin').forEach(el => el.addEventListener('focus', () => { const v = el.value; el.select(); setTimeout(() => { if (el.value === v) try { el.setSelectionRange(0, el.value.length); } catch (x) {} }, 0); }));
@@ -805,16 +806,15 @@ function openPlayerSetup(fresh, opts) {
 /* one line under "Continue last session": what it would resume (sport, format, players, how long ago, and the score if a match is mid-play) */
 function sessionSummary() {
   const R = S.roster, c = cur();
-  const parts = [{ tennis: 'Tennis', pickle: 'Pickleball', custom: 'Custom' }[S.sport] || 'Custom'];
+  const parts = [({ tennis: 'Tennis', pickle: 'Pickleball', custom: 'Custom' }[S.sport] || 'Custom') + (R ? (R.mode === 'singles' ? ' singles' : ' doubles') : '')];
   if (R) {
-    parts.push(R.mode === 'singles' ? 'singles' : 'doubles');
     const n = S.rot && S.rot.players ? S.rot.players.filter(p => !p.out).length : R.names.length;
     parts.push(n + ' players');
   }
   const mins = S.at ? Math.max(0, Math.round((Date.now() - S.at) / 60000)) : 0;
-  parts.push('last played ' + (mins < 60 ? mins + 'm' : mins < 2880 ? Math.round(mins / 60) + 'h' : Math.round(mins / 1440) + 'd') + ' ago');
-  let line = parts.join(', ');
-  if (c && c.winner === null && !matchFresh()) line += '. Match in progress' + (S.sport !== 'tennis' && c.bestOf === 1 ? ', ' + c.p[0] + '-' + c.p[1] : '');
+  parts.push((mins < 60 ? mins + 'm' : mins < 2880 ? Math.round(mins / 60) + 'h' : Math.round(mins / 1440) + 'd') + ' ago');
+  let line = parts.join(', ') + '.';
+  if (c && c.winner === null && !matchFresh()) line += ' Match in progress' + (S.sport !== 'tennis' && c.bestOf === 1 ? ', ' + c.p[0] + '-' + c.p[1] : '') + '.';
   return line;
 }
 /* player names for team i in doubles, when the app knows them (rotation lineup, or fixed teams from Who's playing? that haven't been renamed) */
@@ -1232,7 +1232,7 @@ pop.onclick = e => {
   else if (b.dataset.act === 'swap') swapSides();
   else if (b.dataset.act === 'players') openPlayers();
   else if (b.dataset.act === 'install') openInstall();
-  else if (b.dataset.act === 'newsession') openPlayerSetup(true, { note: 'New group? Tap a name to type over it. Nothing changes until you tap Start.' });
+  else if (b.dataset.act === 'newsession') openPlayerSetup(true, { note: 'Tap a name to change it. Nothing changes until Start.' });
   else if (b.dataset.act === 'settings') openSettings();
   else if (b.dataset.act === 'reset') resetStep1();
 };
@@ -1268,7 +1268,7 @@ function openWelcome() {
 }
 const lastAt = S.at || 0;
 if (firstVisit) { save(); openWelcome(); }
-else if (lastAt && Date.now() - lastAt > 4 * 3600 * 1000) openPlayerSetup(true, { cont: true, note: 'New session? Your last game and players are filled in.' });
+else if (lastAt && Date.now() - lastAt > 4 * 3600 * 1000) openPlayerSetup(true, { cont: true, note: 'Last players filled in.' });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -1296,7 +1296,7 @@ function fitScreen() {
 fitScreen();
 ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(ev => addEventListener(ev, () => setTimeout(fitScreen, 120)));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitScreen, 120));
-const APP_VERSION = '20261128103145';
+const APP_VERSION = '20261128103821';
 function checkUpdate() {
   if (!location.protocol.startsWith('http') || APP_VERSION.indexOf('BUILD') >= 0) return;
   if ($('scrim').classList.contains('show')) return;   // never reload under an open sheet
