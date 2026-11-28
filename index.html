@@ -759,7 +759,7 @@ function openPlayerSetup(fresh, opts) {
     <button class="opt ghost" id="pReset"${draftP.some((v, i) => v !== pName(i)) ? '' : ' hidden'}>Reset names</button>
     <div class="row"><label>Rotation</label>${mustRot ? '<p class="sub2" style="margin:0">On, because ' + (n - min) + (n - min === 1 ? ' player sits' : ' players sit') + ' out each match. Everyone plays about the same number of matches. For fixed teams, remove players (&times;) until ' + min + ' are left.</p>' : segHtml('pRot', [['off', 'Off'], ['on', 'On']], rot ? 'on' : 'off') + '<p class="sub2" style="margin:6px 0 0">' + (rot ? (single ? 'Opponents' : 'Partners') + ' change after every match.' : 'Fixed ' + (single ? 'players' : 'teams') + '. Pick who starts on the left and right court.') + '</p>'}</div>
     <div class="foot"><button class="opt primary" id="pStart">Start${S.roster || S.rot ? ' new session' : ''}<small>Starts a fresh match${rot ? ' and resets match counts.' : '.'}</small></button>
-    ${opts.cont ? '<button class="opt ghost" id="pCont">Continue last session</button>' : ''}
+    ${opts.cont ? '<button class="opt ghost" id="pCont">Continue last session<small>' + esc(sessionSummary()) + '</small></button>' : ''}
     ${opts.lock ? '' : '<button class="opt ghost" id="pBack">Cancel</button>'}</div>`);
   document.querySelectorAll('.pin').forEach(el => el.addEventListener('focus', () => { const v = el.value; el.select(); setTimeout(() => { if (el.value === v) try { el.setSelectionRange(0, el.value.length); } catch (x) {} }, 0); }));
   document.querySelectorAll('.pin').forEach(el => el.addEventListener('input', () => { $('pErr').textContent = ''; sync(); $('pReset').hidden = !draftP.some((v, i) => v !== pName(i)); }));
@@ -801,6 +801,21 @@ function openPlayerSetup(fresh, opts) {
   };
   if ($('pCont')) $('pCont').onclick = () => { const sp = draftSport; draftP = null; sheetLock = false; if (sp && sp !== S.sport) S.sport = sp; save(); render(); closeSheet(); };
   if ($('pBack')) $('pBack').onclick = () => { draftP = null; closeSheet(); };
+}
+/* one line under "Continue last session": what it would resume (sport, format, players, how long ago, and the score if a match is mid-play) */
+function sessionSummary() {
+  const R = S.roster, c = cur();
+  const parts = [{ tennis: 'Tennis', pickle: 'Pickleball', custom: 'Custom' }[S.sport] || 'Custom'];
+  if (R) {
+    parts.push(R.mode === 'singles' ? 'singles' : 'doubles');
+    const n = S.rot && S.rot.players ? S.rot.players.filter(p => !p.out).length : R.names.length;
+    parts.push(n + ' players');
+  }
+  const mins = S.at ? Math.max(0, Math.round((Date.now() - S.at) / 60000)) : 0;
+  parts.push('last played ' + (mins < 60 ? mins + 'm' : mins < 2880 ? Math.round(mins / 60) + 'h' : Math.round(mins / 1440) + 'd') + ' ago');
+  let line = parts.join(', ');
+  if (c && c.winner === null && !matchFresh()) line += '. Match in progress' + (S.sport !== 'tennis' && c.bestOf === 1 ? ', ' + c.p[0] + '-' + c.p[1] : '');
+  return line;
 }
 /* player names for team i in doubles, when the app knows them (rotation lineup, or fixed teams from Who's playing? that haven't been renamed) */
 function teamMembers(i) {
@@ -1281,7 +1296,7 @@ function fitScreen() {
 fitScreen();
 ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(ev => addEventListener(ev, () => setTimeout(fitScreen, 120)));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitScreen, 120));
-const APP_VERSION = '20261127074257';
+const APP_VERSION = '20261128103145';
 function checkUpdate() {
   if (!location.protocol.startsWith('http') || APP_VERSION.indexOf('BUILD') >= 0) return;
   if ($('scrim').classList.contains('show')) return;   // never reload under an open sheet
