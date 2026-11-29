@@ -816,7 +816,7 @@ function sessionSummary() {
     parts.push(n + ' players');
   }
   const mins = S.at ? Math.max(0, Math.round((Date.now() - S.at) / 60000)) : 0;
-  parts.push((mins < 60 ? mins + 'm' : mins < 2880 ? Math.round(mins / 60) + 'h' : Math.round(mins / 1440) + 'd') + ' ago');
+  parts.push((mins < 60 ? mins + 'm' : mins < 1440 ? Math.round(mins / 60) + 'h' : Math.round(mins / 1440) + 'd') + ' ago');
   let line = parts.join(', ') + '.';
   if (c && c.winner === null && !matchFresh()) line += ' Match in progress' + (S.sport !== 'tennis' && c.bestOf === 1 ? ', ' + c.p[0] + '-' + c.p[1] : '') + '.';
   return line;
@@ -1300,7 +1300,7 @@ function fitScreen() {
 fitScreen();
 ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(ev => addEventListener(ev, () => setTimeout(fitScreen, 120)));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitScreen, 120));
-const APP_VERSION = '20261129021044';
+const APP_VERSION = '20261129021341';
 function checkUpdate() {
   if (!location.protocol.startsWith('http') || APP_VERSION.indexOf('BUILD') >= 0) return;
   if ($('scrim').classList.contains('show')) return;   // never reload under an open sheet
