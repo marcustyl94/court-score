@@ -204,7 +204,7 @@ button:focus-visible,.mc:focus-visible{outline:2px solid var(--a);outline-offset
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .lnk{color:var(--a);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:0}
-@media (min-width:900px),(min-width:700px) and (orientation:landscape){.sheet.wide{width:min(820px,100%)}.sheet.mid{width:min(560px,100%)}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:start}.cols > div > :first-child{margin-top:0 !important}.cols.three{grid-template-areas:'a b' 'c b';grid-template-rows:auto 1fr}.cols.three > :nth-child(1){grid-area:a}.cols.three > :nth-child(2){grid-area:b}.cols.three > :nth-child(3){grid-area:c}}
+@media (min-width:900px),(min-width:700px) and (orientation:landscape){.sheet.wide{width:min(820px,100%)}.sheet.mid{width:min(560px,100%)}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:start}.cols > div > :first-child{margin-top:0 !important}.cols.three{grid-template-areas:'a b' 'c b';grid-template-rows:auto 1fr}.cols.three > :nth-child(1){grid-area:a}.cols.three > :nth-child(2){grid-area:b}.cols.three > :nth-child(3){grid-area:c}.sheet.wide > .foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;align-items:stretch}.sheet.wide > .foot > .opt{margin-bottom:0}}
 .mc{background:var(--panel2);border-radius:12px;padding:10px 12px;margin:0 0 8px;box-shadow:0 0 0 1px var(--line) inset}
 .mc.on{box-shadow:0 0 0 2px var(--a) inset}
 .mc.pick{cursor:pointer}
@@ -752,16 +752,20 @@ function openPlayerSetup(fresh, opts) {
   openSheet(`
     <h2>Who's playing?</h2>
     ${opts.note ? '<p>' + opts.note + '</p>' : ''}
+    <div class="cols three"><div>
     ${opts.lock ? '' : '<div class="row" style="margin-top:0">' + segHtml('pSport', [['tennis', 'Tennis'], ['pickle', 'Pickleball'], ['custom', 'Custom']], draftSport) + '</div>'}
     <div class="row" style="margin-top:${opts.lock ? 0 : 8}px">${segHtml('pMode', [['doubles', 'Doubles'], ['singles', 'Singles']], draftMode)}</div>
+    </div><div>
     ${draftP.map((v, i) => `<div class="prow in"><input class="pin" data-i="${i}" maxlength="12" placeholder="${pName(i)}" value="${esc(v)}" autocomplete="off" autocapitalize="words">${!rot ? segHtml('side' + i, [['L', 'Left'], ['R', 'Right']], draftSide[i]).replace('class="seg"', 'class="seg side"') : ''}${n > min ? `<button class="px" data-rm="${i}" aria-label="Remove ${esc(v || pName(i))}">&times;</button>` : ''}</div>`).join('')}
     <p class="err" id="pErr"></p>
     ${n < 6 ? '<button class="opt ghost" id="pAdd">Add player</button>' : ''}
     <button class="opt ghost" id="pReset"${draftP.some((v, i) => v !== pName(i)) ? '' : ' hidden'}>Reset names</button>
+    </div><div>
     <div class="row"><label>Rotation</label>${mustRot ? '<div class="seg lock" aria-disabled="true"><button disabled tabindex="-1">Off</button><button class="on" tabindex="-1">On</button></div><p class="sub2" style="margin:6px 0 0">' + (n - min) + (n - min === 1 ? ' player sits' : ' players sit') + ' out each match. Remove players (&times;) for fixed ' + (single ? 'players' : 'teams') + '.</p>' : segHtml('pRot', [['off', 'Off'], ['on', 'On']], rot ? 'on' : 'off') + '<p class="sub2" style="margin:6px 0 0">' + (rot ? (single ? 'Opponents' : 'Partners') + ' change every match.' : 'Fixed ' + (single ? 'players' : 'teams') + '. Pick left or right.') + '</p>'}</div>
+    </div></div>
     <div class="foot"><button class="opt primary" id="pStart">Start${S.roster || S.rot ? ' new session' : ''}${rot ? '<small>Resets match counts.</small>' : ''}</button>
     ${opts.cont ? '<button class="opt ghost" id="pCont">Continue last session<small>' + esc(sessionSummary()) + '</small></button>' : ''}
-    ${opts.lock ? '' : '<button class="opt ghost" id="pBack">Cancel</button>'}</div>`);
+    ${opts.lock ? '' : '<button class="opt ghost" id="pBack">Cancel</button>'}</div>`, true);
   document.querySelectorAll('.pin').forEach(el => el.addEventListener('focus', () => { const v = el.value; el.select(); setTimeout(() => { if (el.value === v) try { el.setSelectionRange(0, el.value.length); } catch (x) {} }, 0); }));
   document.querySelectorAll('.pin').forEach(el => el.addEventListener('input', () => { $('pErr').textContent = ''; sync(); $('pReset').hidden = !draftP.some((v, i) => v !== pName(i)); }));
   const again = () => openPlayerSetup(false, opts);
@@ -1296,7 +1300,7 @@ function fitScreen() {
 fitScreen();
 ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(ev => addEventListener(ev, () => setTimeout(fitScreen, 120)));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitScreen, 120));
-const APP_VERSION = '20261128103821';
+const APP_VERSION = '20261129021044';
 function checkUpdate() {
   if (!location.protocol.startsWith('http') || APP_VERSION.indexOf('BUILD') >= 0) return;
   if ($('scrim').classList.contains('show')) return;   // never reload under an open sheet
