@@ -61,7 +61,7 @@ button:disabled{opacity:.35;cursor:default}
 .pc.set{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .pc.rot{flex-shrink:0;max-width:55%}
 .pc.shuf{flex-shrink:0;color:var(--text);font:inherit;font-size:clamp(11px,1.6vmin,14px);font-weight:800;box-shadow:0 0 0 1px var(--text) inset;cursor:pointer}
-.chip,#more{display:none}
+.mchip,#more{display:none}
 .bar{position:relative}
 .mpop{display:none;position:absolute;top:calc(100% - 4px);z-index:15;background:var(--panel2);border-radius:14px;padding:5px;min-width:170px;box-shadow:0 0 0 1px var(--line) inset,0 10px 30px rgba(0,0,0,.5)}
 .mpop.show{display:block}
@@ -238,13 +238,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media (max-width:600px), (max-height:500px){
   .bar{gap:8px}
   #sportSeg,#help,#settings,#reset,#players,#swap{display:none!important}
-  .chip,#more{display:flex}
-  .chip{min-width:0;padding:0 12px}
-  .chip .car{font-size:12px;color:var(--muted)}
+  .mchip,#more{display:flex}
+  .mchip{min-width:0;padding:0 12px}
+  .mchip .car{font-size:12px;color:var(--muted)}
   .tools{display:contents}
   #undo{flex:1;order:2}
   #more{order:3}
-  .chip{order:1}
+  .mchip{order:1}
   .status{order:5!important}
   .mpop.left{left:12px}
   .mpop.right{right:12px}
@@ -269,7 +269,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <body>
 <div id="app">
   <header class="bar">
-    <button class="tbtn chip" id="modeChip" aria-haspopup="true" aria-expanded="false"><span id="modeLbl">Tennis</span><span class="car">&#9662;</span></button>
+    <button class="tbtn mchip" id="modeChip" aria-haspopup="true" aria-expanded="false"><span id="modeLbl">Tennis</span><span class="car">&#9662;</span></button>
     <div class="seg" id="sportSeg">
       <button data-sport="tennis">Tennis</button>
       <button data-sport="pickle">Pickleball</button>
@@ -1130,8 +1130,9 @@ function openSettings() {
     ${k.serveMode === 'sideout' ? `<div class="row"><label>Side-out format</label>${segHtml('sPl', [['doubles', 'Doubles'], ['singles', 'Singles']], k.singles ? 'singles' : 'doubles')}</div>
     <p>Call: server score, receiver score${k.singles ? '' : ', then server number (1 or 2)'}. Tap the team that won the rally.</p>` : ''}`}`;
 
-  openSheet(`<h2>${S.sport === 'tennis' ? 'Tennis' : isCustom ? 'Custom game' : 'Pickleball'} settings</h2><div class="cols">${body}<div class="row"><label>Players</label><button class="opt" id="sRot" style="margin:0">${S.rot ? S.rot.players.length + ' players, rotating' : S.roster ? S.roster.names.length + ' players, fixed teams' : 'Not set'}<small>Change players, teams or rotation.</small></button></div></div></div><button class="opt ghost" id="sDone">Done</button>`, true);
+  openSheet(`<h2>${S.sport === 'tennis' ? 'Tennis' : isCustom ? 'Custom game' : 'Pickleball'} settings</h2><div class="cols">${body}<div class="row"><label>Players</label><button class="opt" id="sRot" style="margin:0">${S.rot ? S.rot.players.length + ' players, rotating' : S.roster ? S.roster.names.length + ' players, fixed teams' : 'Not set'}<small>Change players, teams or rotation.</small></button></div>${instInSettings() ? '<div class="row"><label>App</label><button class="opt" id="sInst" style="margin:0">Add to Home Screen<small>Full screen, updates itself, works offline.</small></button></div>' : ''}</div></div><button class="opt ghost" id="sDone">Done</button>`, true);
   $('sRot').onclick = openPlayers;
+  if ($('sInst')) $('sInst').onclick = openInstall;
   const bind = (id, fn) => { const el = $(id); if (!el) return;
     el.querySelectorAll('button').forEach(b => b.onclick = () => { fn(b.dataset.v); openSettings(); }); };
   bind('sBest', v => act(() => { S.tennis.bestOf = +v; }));
@@ -1230,6 +1231,8 @@ function showPop(html, side, btn) {
 $('modeChip').onclick = () => showPop(
   Object.keys(SPORT_NAMES).map(k => '<button role="menuitem" data-sport="' + k + '"' + (S.sport === k ? ' class="on"' : '') + '>' + SPORT_NAMES[k] + (S.sport === k ? '<span class="ck">&#10003;</span>' : '') + '</button>').join(''),
   'left', $('modeChip'));
+/* wide screens (iPad, desktop) have no ⋯ menu, so Add to Home Screen sits in Settings there */
+const instInSettings = () => { try { return !isInstalled() && location.protocol.startsWith('http') && !matchMedia('(max-width:600px), (max-height:500px)').matches; } catch (e) { return false; } };
 const isInstalled = () => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return true; } };
 /* ⋯ menu: session items, match items, then Reset on its own; Players only while rotating; Reset only when there is something to reset */
 $('more').onclick = () => {
@@ -1322,7 +1325,7 @@ function fitScreen() {
 fitScreen();
 ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(ev => addEventListener(ev, () => setTimeout(fitScreen, 120)));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitScreen, 120));
-const APP_VERSION = '20261130021759';
+const APP_VERSION = '20261130060129';
 function checkUpdate() {
   if (!location.protocol.startsWith('http') || APP_VERSION.indexOf('BUILD') >= 0) return;
   if ($('scrim').classList.contains('show')) return;   // never reload under an open sheet
