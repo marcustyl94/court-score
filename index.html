@@ -1234,7 +1234,7 @@ $('modeChip').onclick = () => showPop(
 /* wide screens (iPad, desktop) have no ⋯ menu, so Add to Home Screen sits in Settings there */
 const instInSettings = () => { try { return !isInstalled() && location.protocol.startsWith('http') && !matchMedia('(max-width:600px), (max-height:500px)').matches; } catch (e) { return false; } };
 const isInstalled = () => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return true; } };
-/* ⋯ menu: session items, match items, then Reset on its own; Players only while rotating; Reset only when there is something to reset */
+/* ⋯ menu: session items, match items, then Reset on its own; Players always (fixed teams rename there); Reset only when there is something to reset */
 $('more').onclick = () => {
   const mi = (act, label, cls) => `<button role="menuitem" data-act="${act}"${cls ? ' class="' + cls + '"' : ''}>${label}</button>`;
   const session = mi('players', 'Players') + mi('newsession', 'New session');
