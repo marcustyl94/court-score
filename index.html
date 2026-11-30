@@ -92,6 +92,7 @@ button:disabled{opacity:.35;cursor:default}
 .serve{flex:none;font-size:clamp(11px,3.4cqh,16px);font-weight:700;letter-spacing:.06em;color:var(--muted);
   padding:6px 10px;border-radius:999px;background:var(--panel2);white-space:nowrap;max-width:44%;overflow:hidden;text-overflow:ellipsis}
 .serve.on{background:var(--c);color:#0b0f14;text-transform:uppercase}
+.serve .sw{min-width:0;overflow:hidden;text-overflow:ellipsis}.serve .sr{flex:none;white-space:pre}.serve.on:has(.sw){display:inline-flex;align-items:center}
 .score{display:flex;align-items:center;justify-content:center;font-weight:800;line-height:1;
   font-size:min(46cqw,40cqh);font-variant-numeric:tabular-nums;letter-spacing:-.02em;min-height:0}
 .score.pop{animation:pop .22s ease-out}
@@ -298,7 +299,7 @@ const DEFAULT_NAMES = ['Team A', 'Team B'];
 function newTennis(o) {
   o = o || {};
   return { bestOf: o.bestOf || 3, noAd: !!o.noAd, sets: [], g: [0, 0], p: [0, 0],
-           tb: false, tbStart: 0, server: 0, winner: null };
+           tb: false, tbStart: 0, server: 0, winner: null, sg: [0, 0], fp: [0, 0] };
 }
 function newPickle(o) {
   o = o || {};
@@ -327,6 +328,7 @@ function tennisWinSet(t, w, viaTb) {
   }
   t.sets.push(entry);
   t.g = [0, 0]; t.p = [0, 0]; t.tb = false;
+  t.sg = [0, 0]; t.fp = [0, 0];   // each set the first-listed partner serves first (tap the pill to swap)
   const won = tennisSetsWon(t);
   if (won[w] >= Math.ceil(t.bestOf / 2)) t.winner = w;
   else t.last = { w: w, n: t.sets.length, score: entry.g.slice() };
@@ -338,12 +340,12 @@ function tennisPoint(t, w) {
   t.p[w]++;
   if (t.tb) {
     if (t.p[w] >= 7 && t.p[w] - t.p[l] >= 2) { tennisWinSet(t, w, true); return true; }
-    if ((t.p[0] + t.p[1]) % 2 === 1) t.server = 1 - t.server;
+    if ((t.p[0] + t.p[1]) % 2 === 1) { t.sg[t.server]++; t.server = 1 - t.server; }   // the next partner in order serves the team's next turn
     return true;
   }
   const gameWon = t.noAd ? t.p[w] >= 4 : (t.p[w] >= 4 && t.p[w] - t.p[l] >= 2);
   if (gameWon) {
-    t.g[w]++; t.p = [0, 0]; t.server = 1 - t.server;
+    t.g[w]++; t.p = [0, 0]; t.sg[t.server]++; t.server = 1 - t.server;
     if (t.g[w] >= 6 && t.g[w] - t.g[l] >= 2) tennisWinSet(t, w, false);
     else if (t.g[0] === 6 && t.g[1] === 6) { t.tb = true; t.tbStart = t.server; }
   }
@@ -355,6 +357,15 @@ function tennisPointLabel(t, i) {
   if (!t.noAd && a >= 3 && b >= 3) { if (a === b) return '40'; return a > b ? 'AD' : '40'; }
   return ['0', '15', '30', '40'][Math.min(a, 3)];
 }
+
+/* tennis serve side: right (deuce court) when an even number of points has been played in the game or tiebreak, left when odd.
+   No-Ad deciding point: the receiver chooses, so no side is shown. */
+function tennisSide(t) {
+  if (!t.tb && t.noAd && t.p[0] >= 3 && t.p[1] >= 3) return '';
+  return (t.p[0] + t.p[1]) % 2 === 0 ? 'RIGHT' : 'LEFT';
+}
+/* which partner (0 = listed first) serves for team i: partners alternate on the team's service turns, restarting each set */
+function tennisServerIdx(t, i) { return ((t.fp || [0, 0])[i] + (t.sg || [0, 0])[i]) % 2; }
 
 function pickPoint(k, w) {
   if (k.winner !== null) return false;
@@ -519,7 +530,7 @@ function load() {
     }
   } catch (e) {}
 }
-function fixState(st) { if (!('swap' in st)) st.swap = false; if (!('rot' in st)) st.rot = null; if (!('roster' in st)) st.roster = null; if (st.rot && !st.rot.mu) st.rot.mu = {}; if (!st.custom) st.custom = newPickle({ target: 21 }); ['pickle', 'custom'].forEach(x => { if (st[x] && !('cap' in st[x])) st[x].cap = 0; if (st[x] && !st[x].pos) { st[x].pos = [0, 0]; st[x].sp = 0; } if (st[x] && !st[x].rs) { st[x].rs = [0, 0]; st[x].ms = st[x].startSrv || 0; } }); return st; }
+function fixState(st) { if (st.tennis && !st.tennis.sg) { st.tennis.sg = [0, 0]; st.tennis.fp = [0, 0]; } if (!('swap' in st)) st.swap = false; if (!('rot' in st)) st.rot = null; if (!('roster' in st)) st.roster = null; if (st.rot && !st.rot.mu) st.rot.mu = {}; if (!st.custom) st.custom = newPickle({ target: 21 }); ['pickle', 'custom'].forEach(x => { if (st[x] && !('cap' in st[x])) st[x].cap = 0; if (st[x] && !st[x].pos) { st[x].pos = [0, 0]; st[x].sp = 0; } if (st[x] && !st[x].rs) { st[x].rs = [0, 0]; st[x].ms = st[x].startSrv || 0; } }); return st; }
 function save() {
   S.at = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify({ state: S, history: history })); } catch (e) {}
@@ -859,7 +870,12 @@ function setServer(i) {
   const k = cur();
   if (k.winner !== null) return;
   if (S.sport === 'tennis') {
-    if (k.tb || k.server === i) return;
+    if (k.server === i) {   // tapping the serving team again: the other partner is serving
+      const m = teamMembers(i); if (!m || m.length !== 2) return;
+      act(() => { k.fp[i] = 1 - k.fp[i]; });
+      toast('Partners swapped'); return;
+    }
+    if (k.tb) return;
     act(() => { k.server = i; });
   } else {
     if (k.serveMode === 'off') return;
@@ -918,6 +934,8 @@ function fitChips() {
   while (el.scrollWidth > el.clientWidth + 1 && el.children.length > 1) el.removeChild(el.lastElementChild);
 }
 window.addEventListener('resize', () => render());
+/* serving pill with a name: on narrow screens the name shortens and the side or server number stays visible */
+function srvHtml(who, rest) { return '<span class="sw">\u25cf ' + esc(who) + '</span>' + (rest ? '<span class="sr"> \u00b7 ' + rest + '</span>' : ''); }
 function renderTennis() {
   const t = S.tennis, n = S.names, won = tennisSetsWon(t);
   let main, sub, hl = '';
@@ -953,7 +971,10 @@ function renderTennis() {
     const curBox = t.winner === null ? `<span class="setbox cur">${t.g[i]}</span>` : '';
     $('chips' + i).innerHTML = `<span class="chip"><b>${won[i]}</b>sets</span>${boxes}${curBox}`;
     const sv = $('serve' + i);
-    sv.textContent = t.server === i && t.winner === null ? '● SERVING' : 'serve';
+    const isSrv = t.server === i && t.winner === null, side = isSrv ? tennisSide(t) : '';
+    const mem = isSrv ? teamMembers(i) : null, full = mem ? mem[mem.length === 1 ? 0 : tennisServerIdx(t, i)] : null;
+    const who = full && full.length > 8 ? full.slice(0, 7) + '\u2026' : full;   // keep the side visible
+    sv.innerHTML = !isSrv ? 'serve' : who ? srvHtml(who, side) : '● ' + (side ? 'SERVE ' + side : 'SERVING');
     sv.classList.toggle('on', t.server === i && t.winner === null);
     $('team' + i).classList.toggle('mp', st[i] === 'match');
     $('team' + i).classList.toggle('gp', st[i] === 'set' || st[i] === 'game' || (t.winner === null && !!t.last && t.last.w === i));
@@ -1004,7 +1025,7 @@ function renderPickle() {
     const side = k.p[i] % 2 === 0 ? 'RIGHT' : 'LEFT';
     const mem = isSrv ? teamMembers(i) : null, full = mem ? mem[mem.length === 1 ? 0 : pickServerIdx(k)] : null;
     const who = full && full.length > 8 ? full.slice(0, 7) + '\u2026' : full;   // keep the side visible
-    sv.textContent = !isSrv ? 'serve' : k.serveMode === 'sideout' && !k.singles ? '● ' + (who ? who + ' · ' : '') + 'SERVER ' + k.num : (k.serveMode === 'rally' || k.singles) ? '● ' + (who ? who + ' · ' + side : 'SERVE ' + side) : '● SERVING';
+    sv.innerHTML = !isSrv ? 'serve' : k.serveMode === 'sideout' && !k.singles ? (who ? srvHtml(who, 'SERVER ' + k.num) : '● SERVER ' + k.num) : (k.serveMode === 'rally' || k.singles) ? (who ? srvHtml(who, side) : '● SERVE ' + side) : '● SERVING';
     sv.classList.toggle('on', isSrv);
     $('team' + i).classList.toggle('won', k.winner === i);
     $('team' + i).classList.toggle('mp', mpT[i]);
@@ -1097,7 +1118,7 @@ function openSettings() {
   const body = S.sport === 'tennis' ? `<div>
     <div class="row"><label>Match length</label>${segHtml('sBest', [[1, '1 set'], [3, 'Best of 3'], [5, 'Best of 5']], t.bestOf)}</div>
     <div class="row"><label>Deuce</label>${segHtml('sAd', [['ad', 'Advantage'], ['noad', 'No-Ad']], t.noAd ? 'noad' : 'ad')}</div>
-    <p>Tiebreak at 6-6 in every set (first to 7, win by 2). Tap the "serve" tag on a team to set who serves.</p></div><div>` : `<div>
+    <p>Tiebreak at 6-6 in every set (first to 7, win by 2). Tap the "serve" tag on a team to set who serves. Tap the serving tag again to swap partners.</p></div><div>` : `<div>
     <div class="row"><label>Play to (winning points)</label>
       ${segHtml('sTarget', isCustom ? [[7, '7'], [11, '11'], [15, '15'], [21, '21']] : [[11, '11'], [15, '15'], [21, '21']], k.target)}
       <div class="stepper"><button id="tMinus" aria-label="Decrease">&minus;</button><input id="tVal" type="number" inputmode="numeric" min="1" max="99" value="${k.target}"><button id="tPlus" aria-label="Increase">+</button></div></div>
@@ -1143,10 +1164,11 @@ function openRules() {
       '<b>Match:</b> ' + (t.bestOf === 1 ? 'win 1 set.' : 'win ' + Math.ceil(t.bestOf / 2) + ' of ' + t.bestOf + ' sets.')];
     serving = [
       '<b>Two tries.</b> Miss both and you lose the point (double fault).',
-      '<b>Diagonal.</b> Serve into the opposite service box. Start on the right, switch sides each point.',
+      '<b>Diagonal.</b> Serve into the opposite service box. Even points played in the game: from the right. Odd: from the left.',
+      '<b>Doubles:</b> partners take turns on their team\'s service games.',
       '<b>Let:</b> a serve that clips the net and lands in is replayed.',
-      '<b>Turns:</b> serve changes every game. In a tiebreak, one serve first, then two each.'];
-    note = 'Tap the serve tag to choose who serves first.';
+      '<b>Turns:</b> serve changes every game. In a tiebreak, one serve first, then two each.'].concat(t.noAd ? ['<b>No-Ad deciding point:</b> the receiver picks the side.'] : []);
+    note = 'Tap the serve tag to choose who serves first. Tap it again to swap partners.';
   } else {
     const k = S.pickle;
     title = 'Pickleball rules';
@@ -1300,7 +1322,7 @@ function fitScreen() {
 fitScreen();
 ['resize', 'orientationchange', 'pageshow', 'focusout'].forEach(ev => addEventListener(ev, () => setTimeout(fitScreen, 120)));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(fitScreen, 120));
-const APP_VERSION = '20261129021341';
+const APP_VERSION = '20261130021759';
 function checkUpdate() {
   if (!location.protocol.startsWith('http') || APP_VERSION.indexOf('BUILD') >= 0) return;
   if ($('scrim').classList.contains('show')) return;   // never reload under an open sheet
